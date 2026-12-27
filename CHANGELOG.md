@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1
+
+* **Less work in the background** - the watchdog checked everything every 20 seconds; it now sleeps until a firewall rule, a setting or the Wi-Fi connection changes, and checks everything every 15 minutes in any case. Measured on a Poco F6 Pro with the screen off: 0.69 % -> 0.39 % of one CPU core, less while Android itself leaves the firewall alone. On a phone where these events do not work it checks every 20 seconds as before; the Dashboard shows which (Watchdog, Mode)
+* **Changes apply sooner** - a settings file edited by hand, Wi-Fi connected or disconnected, and the module switched off or on in the root manager are noticed within seconds (was up to 20). Removed firewall rules are still back within about 20 seconds, usually sooner
+* **Fixed: another program could be taken for this module's watchdog** when Android gave it the same process number. The status then said "running", and after a restart of the watchdog a new one might not start
+
+---
+
 ## 1.0-r4
 
 * **One phone Back leaves Help** - the contents and the links to other sections no longer add steps to the phone's Back, however many sections you opened

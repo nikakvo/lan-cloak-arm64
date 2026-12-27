@@ -162,8 +162,7 @@ _ann_remove() { # <4|6> <dump> <chain>
 # the last second of a shutdown (iptables-save fails before sys.powerctl
 # is set). Then A_STATE=keep - this pass changes nothing and reports
 # nothing (lanc_sync keeps the last status). Only the second failed read in
-# a row in the same process (the watchdog: 20 s later) is an error - so the
-# status is never older than the 60 s after which the siblings call it stale.
+# a row in the same process (the watchdog: 20 s later) is an error.
 announce_sync() {
   A_PROBLEM=""; A_V6=0; A_N_MDNS=0; A_N_SSDP=0; A_N_LLMNR=0
   _sif=$W_IF

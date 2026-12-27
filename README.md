@@ -2,7 +2,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/ARM64-only-ff3dd2?style=flat-square" />
-  <img src="https://img.shields.io/badge/v1.0--r4-blue?style=flat-square" />
+  <img src="https://img.shields.io/badge/v1.1-blue?style=flat-square" />
   <img src="https://img.shields.io/badge/SukiSU%20%2F%20KernelSU%20%2F%20Magisk-compatible-brightgreen?style=flat-square" />
   <img src="https://img.shields.io/badge/DHCP%20cleaner-eBPF-ff3dd2?style=flat-square" />
   <img src="https://img.shields.io/badge/WebUI-built%20in-ff3dd2?style=flat-square" />
@@ -61,7 +61,7 @@ tc egress on wlan0: lan_cloak_dhcp (eBPF)      iptables OUTPUT -o wlan0 → LANC
 
 **Announcements.** One jump per family at the end of `OUTPUT`, only for the Wi-Fi interface; the chains only drop, never accept, so nothing of Android's or the sibling modules' rules is skipped.
 
-**Watchdog.** Every 20 s (2 s in the first 2 minutes after boot): the guard runs with the right settings on the right interface, the rules are complete. Anything off is put back and logged.
+**Watchdog.** Sleeps until something changes: a firewall rule, a setting, the Wi-Fi connection, the module switched off or on in the root manager. Then it checks that the guard runs with the right settings on the right interface and that the rules are complete; anything off is put back and logged. It looks every 20 s whether the guard still runs, and checks everything every 15 minutes in any case. Where these events do not work, it checks everything every 20 s.
 
 ---
 
@@ -149,7 +149,7 @@ No overlaps: LAN Cloak uses a tc filter and two firewall chains of its own on th
 
 ### Status file (for other modules)
 
-`/data/adb/lan-cloak/state/status`, rewritten atomically on every watchdog pass:
+`/data/adb/lan-cloak/state/status`, rewritten atomically on every watchdog pass and confirmed (`updated=`) every 50 s:
 
 ```
 state=on|off|error          reason=disabled|module-disabled|nothing-selected|dhcp|firewall

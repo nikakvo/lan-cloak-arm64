@@ -176,6 +176,18 @@ status_write() { # <reason>
   unset _now _gp _lsc _lss _dn _mac _ip4 _grun _bm _bs _bl
 }
 
+# The status is still right (the watchdog was not told of any change): only
+# confirm its time. Not when the last pass could not read the tables.
+status_beat() {
+  [ -f "$STATUS_FILE" ] && [ "$A_STATE" != keep ] || return 0
+  _sb=$(date +%s); _st="$STATUS_FILE.tmp.$$"
+  while IFS= read -r _sl; do
+    case "$_sl" in "updated="*) echo "updated=$_sb" ;; *) printf '%s\n' "$_sl" ;; esac
+  done < "$STATUS_FILE" > "$_st" 2>/dev/null && mv -f "$_st" "$STATUS_FILE" || rm -f "$_st"
+  echo "$_sb" > "$TICK_FILE"
+  unset _sb _st _sl
+}
+
 desc_update() { # <reason>
   case "$L_STATE" in
     on)

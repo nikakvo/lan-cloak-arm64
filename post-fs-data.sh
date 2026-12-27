@@ -14,7 +14,7 @@ mkdir -p "$STATE_DIR" "$LOGS_DIR" "$BACKUP_DIR"
 chmod 700 "$DATA_DIR" 2>/dev/null
 rm -rf "$LOCK_DIR"
 rm -f "$WD_PIDFILE" "$TICK_FILE" "$STATUS_FILE" "$SINCE_FILE" "$GUARD_PIDFILE" "$GUARD_FAIL" \
-      "$IPT_WAIT_FILE" "$IPTR_WAIT_FILE" "$STATE_DIR/applied" "$TZ_FILE" "$STATE_DIR/devname"
+      "$IPT_WAIT_FILE" "$IPTR_WAIT_FILE" "$STATE_DIR/applied" "$PASS_FILE" "$EV_OK_FILE" "$FEEDS_FILE" "$EV_FIFO" "$TZ_FILE" "$STATE_DIR/devname"
 # temp files of a writer killed between write and rename (at a shutdown):
 # a new boot has new pids, so nothing else would ever remove them
 rm -f "$STATUS_FILE".tmp.* "$MODPROP".tmp.* "$CONF.tmp" 2>/dev/null

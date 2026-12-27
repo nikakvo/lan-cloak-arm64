@@ -10,6 +10,16 @@ MODDIR="${LANC_MODDIR:-${0%/*}}"
 . "$MODDIR/sh/announce.sh"
 . "$MODDIR/sh/sync.sh"
 
+# What the open WebUI asks again and again: in the root manager's busybox with
+# its built-in programs, like the watchdog. In Android's sh every small tool
+# is a program of its own and the same answer takes several times the CPU.
+case "$1" in poll | log | guardlog)
+  if [ "$ASH_STANDALONE" != 1 ] && [ -n "$BB" ]; then
+    export ASH_STANDALONE=1
+    exec "$BB" sh "$MODDIR/ctl.sh" "$@"
+  fi ;;
+esac
+
 fail() { echo "ok=0"; echo "error=$*"; exit 1; }
 
 # mksh (the WebUI's shell) knows its uid without running "id"
@@ -18,7 +28,8 @@ fail() { echo "ok=0"; echo "error=$*"; exit 1; }
 
 _watchdog_rows() { # [now]
   _wp=""; read -r _wp 2>/dev/null < "$WD_PIDFILE"
-  if [ -n "$_wp" ] && kill -0 "$_wp" 2>/dev/null; then echo "watchdog=running"; else echo "watchdog=stopped"; fi
+  if is_watchdog "$_wp"; then echo "watchdog=running"; else echo "watchdog=stopped"; fi
+  if [ -f "$EV_OK_FILE" ]; then echo "watch=events"; else echo "watch=timer"; fi
   _tk=""; read -r _tk 2>/dev/null < "$TICK_FILE"
   if [ -n "$_tk" ]; then echo "tick_age=$(( ${1:-$(date +%s)} - _tk ))"; else echo "tick_age="; fi
   _since=""; read -r _since _ss 2>/dev/null < "$SINCE_FILE"
@@ -59,7 +70,9 @@ cmd_status() {
 }
 
 # Cheap snapshot for the WebUI, polled every few seconds: files only (the
-# watchdog's last pass + settings). No iptables, no netlink.
+# watchdog's last pass + settings). No iptables, no netlink. The watchdog
+# sleeps while nothing changes, but the counters go on: when its last pass is
+# 15 s old it is asked for a new one, and the next poll has the numbers.
 cmd_poll() {
   echo "ok=1"
   cat "$STATUS_FILE" 2>/dev/null
@@ -67,6 +80,8 @@ cmd_poll() {
   for _k in $SETTINGS_KEYS; do eval "echo \"set_$_k=\$S_$_k\""; done
   _now=$(date +%s)
   echo "now=$_now"
+  _pa=0; read -r _pa 2>/dev/null < "$PASS_FILE"
+  [ $((_now - ${_pa:-0})) -ge 0 ] && [ $((_now - ${_pa:-0})) -lt 15 ] || wake_watchdog
   _watchdog_rows "$_now"
   _sibling_rows
   unset _k

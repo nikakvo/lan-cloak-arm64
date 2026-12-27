@@ -33,6 +33,10 @@ MODPROP="$MODDIR/module.prop"
 STATUS_FILE="$STATE_DIR/status"      # contract (key=value, keys stay stable)
 WD_PIDFILE="$STATE_DIR/watchdog.pid"
 TICK_FILE="$STATE_DIR/tick"
+PASS_FILE="$STATE_DIR/pass"          # <epoch> of the watchdog's last full pass
+EV_FIFO="$STATE_DIR/events.fifo"     # the watchdog sleeps on it
+EV_OK_FILE="$STATE_DIR/ev_ok"        # exists while its events work
+FEEDS_FILE="$STATE_DIR/watchdog.feeds"   # pids of its helpers
 LOCK_DIR="$STATE_DIR/lock"
 TZ_FILE="$STATE_DIR/tz"              # date +%z for the daemon's log times
 GUARD_PIDFILE="$STATE_DIR/dhcp-guard.pid"
@@ -42,9 +46,17 @@ SINCE_FILE="$STATE_DIR/since"
 # The eBPF helper (loader + DHCP guard daemon), see src/lanc-bpf.c
 BPF="${LANC_BPF:-$MODDIR/bin/lanc-bpf}"
 
-# Watchdog period. The DHCP guard reacts to Wi-Fi events by itself (netlink),
-# the watchdog only checks that it runs and that the firewall rules are there.
-# Faster right after boot, while netd sets up its own chains.
+# The root manager's busybox (its scripts and "ctl.sh poll" run in it)
+if [ -z "$BB" ]; then
+  for _b in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
+    [ -x "$_b" ] && { BB=$_b; break; }
+  done
+  unset _b
+fi
+
+# Watchdog: how often it checks where its events do not work, and the longest
+# wait between two looks at the firewall rules when iptables is used all the
+# time. Faster right after boot, while netd sets up its own chains.
 TICK=${LANC_TICK:-20}
 TICK_BOOT=${LANC_TICK_BOOT:-2}
 BOOT_FAST=${LANC_BOOT_FAST:-120}   # seconds of TICK_BOOT after the watchdog starts
@@ -493,14 +505,33 @@ kv_get() {
 }
 
 # ── Watchdog helpers ─────────────────────────────────────────────────────────
+# Android gives the number of an ended process to another program within
+# minutes: is <pid> really the service.sh of this module?
+is_watchdog() {
+  case "$1" in '' | *[!0-9]*) return 1 ;; esac
+  case "$(tr '\0' ' ' 2>/dev/null < "/proc/$1/cmdline")" in
+    *"sh "*"/$MODULE_ID/service.sh ") return 0 ;;
+  esac
+  return 1
+}
 wd_pid() {
   _wp=""
   read -r _wp 2>/dev/null < "$WD_PIDFILE"
-  [ -n "$_wp" ] && kill -0 "$_wp" 2>/dev/null && echo "$_wp"
+  is_watchdog "$_wp" && echo "$_wp"
   unset _wp
 }
-# A settings change: the watchdog checks at once.
-wake_watchdog() { _p=$(wd_pid); [ -n "$_p" ] && kill -USR1 "$_p" 2>/dev/null; unset _p; }
+# Stop <pid> if this shell started it and it still runs
+stop_child() {
+  [ -n "$1" ] && read -r _sc 2>/dev/null < "/proc/$1/stat" || return 0
+  _sc=${_sc##*) }; _sc=${_sc#* }
+  [ "${_sc%% *}" = $$ ] && kill "$1" 2>/dev/null
+  unset _sc
+  return 0
+}
+# Seconds since boot -> NOW (no program; the clock may be set at any time)
+mono_set() { read -r NOW _mo 2>/dev/null < /proc/uptime; NOW=${NOW%%.*}; }
+# A pass now, please (opened read+write: never waits for a reader)
+wake_watchdog() { [ ! -p "$EV_FIFO" ] || echo look 1<>"$EV_FIFO"; }
 
 # ── Module status line (description in the root manager) ─────────────────────
 DESC_BASE="Hides the phone on Wi-Fi networks: clean DHCP, no mDNS / SSDP / LLMNR announcements."
