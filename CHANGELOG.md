@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2
+
+* **Fixed: boot loop on Android 17** - newer Android versions restart the phone when a module loads an eBPF program before Android has loaded its own, and LAN Cloak did that. After two restarts the root manager could switch the modules off, and the page said "Watchdog not running". The DHCP guard now waits for Android and starts right after it, still before Wi-Fi. The same check is in the source code of newer Android 16 versions
+
+---
+
 ## 1.1
 
 * **Less work in the background** - the watchdog checked everything every 20 seconds; it now sleeps until a firewall rule, a setting or the Wi-Fi connection changes, and checks everything every 15 minutes in any case. Measured on a Poco F6 Pro with the screen off: 0.69 % -> 0.39 % of one CPU core, less while Android itself leaves the firewall alone. On a phone where these events do not work it checks every 20 seconds as before; the Dashboard shows which (Watchdog, Mode)

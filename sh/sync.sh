@@ -99,7 +99,12 @@ lanc_sync() {
   if [ "$_prev" != "$L_STATE" ]; then
     echo "$P_NOW $L_STATE" > "$SINCE_FILE"
     case "$L_STATE" in
-      on) log_info "LAN Cloak on ($W_IF): DHCP $( [ "$D_STATE" = off ] && echo untouched || echo "cleaned - $(dhcp_flags_text "$D_FLAGS")"), blocked: $A_TEXT" ;;
+      on)
+        if [ "$D_STATE" = off ]; then _dt="untouched"
+        elif [ "$D_EARLY" = 1 ]; then _dt="guard starts when Android has loaded its own eBPF programs"
+        else _dt="cleaned - $(dhcp_flags_text "$D_FLAGS")"; fi
+        log_info "LAN Cloak on ($W_IF): DHCP $_dt, blocked: $A_TEXT"
+        unset _dt ;;
       off) [ -n "$_prev" ] && log_info "LAN Cloak off ($_reason)" ;;
       error) if [ "$_reason" = dhcp ]; then log_warn "LAN Cloak: DHCP guard failed${D_ERR:+: $D_ERR} (announcements are still blocked)"
              else log_warn "LAN Cloak: firewall rules could not be set"; fi ;;

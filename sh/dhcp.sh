@@ -47,6 +47,18 @@ guard_iface_get() { # <pid>
   G_IFACE=$_GI_IF
 }
 
+# Has Android loaded its own eBPF programs? Before that NOTHING may load one:
+# newer versions of Android's loader (16 QPR, 17, and updates of the Tethering
+# module) find a foreign program, exit with an error, and init reboots the
+# phone - a boot loop. "bpf.progs_loaded" is the loader's last step; a phone
+# that has finished booting is past it in any case.
+bpf_ready() {
+  [ "$_BPF_READY" = 1 ] && return 0
+  [ "$(getprop bpf.progs_loaded 2>/dev/null)" = 1 ] ||
+    [ "$(getprop sys.boot_completed 2>/dev/null)" = 1 ] || return 1
+  _BPF_READY=1
+}
+
 # guard_start <iface> <flags> -> 0 ok; sets G_ERR on failure
 guard_start() {
   G_ERR=""
@@ -147,6 +159,7 @@ guard_read() { # <iface>
 dhcp_sync() {
   D_IFACE=$W_IF
   D_FLAGS=0
+  D_EARLY=0
   [ "$S_ENABLED" = 1 ] && D_FLAGS=$(( S_DHCP_HOSTNAME * 1 + S_DHCP_VENDOR * 2 + S_DHCP_PRL * 4 ))
   D_ERR=""
   module_off && D_FLAGS=0
@@ -173,6 +186,14 @@ dhcp_sync() {
       guard_stop "$_di"
       _dp=""
     fi
+  fi
+
+  if [ -z "$_dp" ] && ! bpf_ready; then
+    # early boot: post-fs-data.sh starts the guard as soon as it may
+    D_EARLY=1
+    D_STATE=waiting
+    unset _dp _di
+    return 0
   fi
 
   if [ -z "$_dp" ]; then
